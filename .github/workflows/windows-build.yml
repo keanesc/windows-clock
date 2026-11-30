@@ -1,0 +1,64 @@
+name: Build Nice Clock
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_msvc:
+        description: Also build with MSVC on a Windows runner
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows-gnu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Rust and MinGW-w64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable x86_64-pc-windows-gnu
+      - name: Test and package
+        run: |
+          cargo +stable test --locked
+          cargo +stable build --locked --release --target x86_64-pc-windows-gnu
+          cp assets/OFL-Google-Sans.txt target/x86_64-pc-windows-gnu/release/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nice-clock-x86_64-windows-gnu
+          if-no-files-found: error
+          path: |
+            target/x86_64-pc-windows-gnu/release/nice-clock.exe
+            target/x86_64-pc-windows-gnu/release/OFL-Google-Sans.txt
+
+  windows-msvc:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_msvc }}
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable x86_64-pc-windows-msvc
+      - name: Test and package
+        run: |
+          cargo +stable test --locked --target x86_64-pc-windows-msvc
+          cargo +stable build --locked --release --target x86_64-pc-windows-msvc
+          Copy-Item assets/OFL-Google-Sans.txt target/x86_64-pc-windows-msvc/release/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nice-clock-x86_64-windows-msvc
+          if-no-files-found: error
+          path: |
+            target/x86_64-pc-windows-msvc/release/nice-clock.exe
+            target/x86_64-pc-windows-msvc/release/OFL-Google-Sans.txt
